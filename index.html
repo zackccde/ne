@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>NEXUS - Ultimate V2.3</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            /* DARK MODE (Défaut) */
+            --bg: #000000;
+            --surface: #16181c;
+            --surface-hover: #1d1f23;
+            --primary: #7856ff;
+            --text: #e7e9ea;
+            --text-gray: #71767b;
+            --border: #2f3336;
+            --red: #f4212e;
+            --msg-me: #7856ff;
+            --msg-other: #2f3336;
+            --input-bg: #16181c;
+            --header-bg: rgba(0,0,0,0.9);
+        }
+
+        /* LIGHT MODE */
+        body.light-mode {
+            --bg: #ffffff;
+            --surface: #f0f2f5;
+            --surface-hover: #e4e6eb;
+            --primary: #7856ff;
+            --text: #050505;
+            --text-gray: #65676b;
+            --border: #dddfe2;
+            --red: #f02849;
+            --msg-me: #7856ff;
+            --msg-other: #e4e6eb;
+            --input-bg: #f0f2f5;
+            --header-bg: rgba(255,255,255,0.95);
+        }
+        
+        body.light-mode .msg-bubble { color: #050505; }
+        body.light-mode .msg.me .msg-bubble { color: white; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body { 
+            background-color: var(--bg); color: var(--text); overflow: hidden; 
+            height: 100dvh; width: 100vw; display: flex; justify-content: center; transition: background-color 0.3s, color 0.3s;
+        }
+
+        #app-container {
+            width: 100%; max-width: 600px; height: 100dvh; background: var(--bg);
+            border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+            position: relative; display: flex; flex-direction: column; transition: 0.3s;
+        }
+
+        /* HEADER & NAV */
+        .header {
+            flex-shrink: 0; height: calc(60px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top);
+            border-bottom: 1px solid var(--border); background: var(--header-bg); backdrop-filter: blur(10px);
+            display: flex; align-items: center; justify-content: space-between; padding-left: 15px; padding-right: 15px;
+            font-size: 1.2rem; font-weight: 800; z-index: 50; transition: 0.3s;
+        }
+
+        nav {
+            flex-shrink: 0; height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+            border-top: 1px solid var(--border); background: var(--bg); display: flex; justify-content: space-around; align-items: center; z-index: 50;
+            transition: 0.3s;
+        }
+        nav i { font-size: 1.6rem; color: var(--text-gray); padding: 10px; cursor: pointer; transition: 0.2s; }
+        nav i.active { color: var(--primary); transform: scale(1.1); }
+
+        .page { flex: 1; overflow-y: auto; display: none; padding: 10px; scroll-behavior: smooth; }
+        .page.active-page { display: block; }
+
+        /* UI ELEMENTS */
+        .btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 99px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9rem; transition: 0.2s; }
+        .btn:active { transform: scale(0.95); }
+        .btn-sm { padding: 6px 14px; font-size: 0.8rem; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        
+        input, select, textarea { width: 100%; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin-bottom: 10px; outline: none; resize: none; transition: 0.3s; }
+        
+        .card { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; }
+        .card:hover { background: var(--surface); }
+        .avatar { width: 48px; height: 48px; border-radius: 50%; background: #333; object-fit: cover; flex-shrink: 0; }
+        .card-content { flex: 1; min-width: 0; }
+        .card-title { font-weight: bold; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .card-sub { font-size: 0.85rem; color: var(--text-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* VUE SERVEUR */
+        #server-view { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: var(--bg); z-index: 100; display: none; flex-direction: column; transition: 0.3s;
+        }
+        
+        /* SIDEBAR */
+        #sidebar-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 150; display: none; }
+        #channels-sidebar { 
+            position: absolute; top: 0; left: 0; bottom: 0; width: 260px; 
+            background: var(--bg); border-right: 1px solid var(--border); 
+            z-index: 160; transform: translateX(-100%); transition: transform 0.3s ease;
+            display: flex; flex-direction: column; padding-top: calc(60px + env(safe-area-inset-top));
+        }
+        #channels-sidebar.open { transform: translateX(0); }
+
+        .channel-header { padding: 20px; font-size: 1.2rem; font-weight: bold; border-bottom: 1px solid var(--border); }
+        .channel-list { padding: 10px; overflow-y: auto; flex: 1; }
+        .channel-item { padding: 10px 15px; margin-bottom: 5px; border-radius: 8px; color: var(--text-gray); cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        .channel-item:hover { background: var(--surface); color: var(--text); }
+        .channel-item.active { background: rgba(120, 86, 255, 0.15); color: var(--primary); }
+        
+        /* CHAT AREA */
+        #server-body { flex: 1; display: flex; position: relative; overflow: hidden; }
+        #chat-area { flex: 1; display: flex; flex-direction: column; background: var(--bg); width: 100%; }
+        #chat-feed { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        
+        /* MESSAGES & BUBBLES */
+        .msg { display: flex; gap: 10px; max-width: 100%; align-items: flex-end; }
+        .msg.me { flex-direction: row-reverse; }
+        .msg-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; cursor: pointer; flex-shrink: 0; }
+        .msg-content { max-width: 75%; display: flex; flex-direction: column; gap: 2px; }
+        .msg.me .msg-content { align-items: flex-end; }
+        
+        .msg-bubble { 
+            padding: 10px 14px; border-radius: 18px; font-size: 0.95rem; line-height: 1.4; word-break: break-word; 
+            background: var(--msg-other); color: white; border-bottom-left-radius: 4px; position: relative;
+        }
+        .msg.me .msg-bubble { 
+            background: var(--msg-me); border-bottom-left-radius: 18px; border-bottom-right-radius: 4px; color: white;
+        }
+
+        /* ACTIONS (Like & Reply) */
+        .msg-actions { display: flex; gap: 12px; margin-top: 4px; opacity: 0.6; transition: 0.2s; padding: 0 5px; }
+        .msg:hover .msg-actions { opacity: 1; }
+        .action-btn { cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; gap: 4px; transition: 0.2s; color: var(--text-gray); }
+        .action-btn:hover { color: var(--text); }
+        .action-btn.liked { color: var(--red); }
+        .like-count { font-size: 0.75rem; font-weight: bold; }
+
+        /* REPLY STYLES */
+        .reply-context {
+            font-size: 0.75rem; color: var(--text-gray); margin-bottom: 4px;
+            display: flex; align-items: center; gap: 5px; opacity: 0.9;
+        }
+        .reply-line {
+            width: 15px; height: 10px;
+            border-left: 2px solid var(--text-gray); border-top: 2px solid var(--text-gray);
+            border-top-left-radius: 6px; margin-right: 2px;
+        }
+        
+        #reply-bar {
+            background: var(--surface); padding: 8px 15px; border-top: 1px solid var(--border);
+            display: none; justify-content: space-between; align-items: center;
+            font-size: 0.85rem; color: var(--text-gray); animation: slideUp 0.2s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        #input-area { padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); display: flex; gap: 10px; align-items: center; transition: 0.3s; }
+
+        /* MODALS & AUTH */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .modal-box { background: var(--bg); border: 1px solid var(--border); width: 100%; max-width: 350px; padding: 25px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); position: relative; color: var(--text); }
+        
+        .stats-row { display: flex; justify-content: space-around; width: 100%; margin: 15px 0; padding: 10px 0; background: var(--surface); border-radius: 8px; }
+        .stat-item { text-align: center; display: flex; flex-direction: column; }
+        .stat-val { font-weight: bold; font-size: 1.2rem; color: var(--text); }
+        .stat-label { font-size: 0.7rem; color: var(--text-gray); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .theme-switch { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 50%; cursor: pointer; margin-bottom: 20px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+
+        #auth-screen { position: absolute; inset: 0; z-index: 5000; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <h1 style="color:var(--primary); font-size:3rem; margin-bottom:30px;">NEXUS</h1>
+        <div style="width:100%; max-width:320px;">
+            <input type="email" id="email" placeholder="Email">
+            <input type="password" id="password" placeholder="Mot de passe">
+            <div id="register-only" class="hidden"><input type="text" id="username" placeholder="Pseudo"></div>
+            <p id="auth-error" style="color:var(--red); font-size:0.8rem; margin-bottom:10px; height:1rem;"></p>
+            <button class="btn" style="width:100%; margin-bottom:15px;" onclick="handleAuth()" id="auth-btn">Connexion</button>
+            <p style="text-align:center; color:var(--text-gray); cursor:pointer;" onclick="toggleAuth()"><span id="auth-toggle-text">Pas de compte ? Créer un compte</span></p>
+        </div>
+    </div>
+
+    <div id="app-container">
+        
+        <div id="server-view">
+            <div class="header" style="background:var(--surface);">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <i class="fas fa-arrow-left" onclick="closeServer()" style="cursor:pointer;"></i>
+                    <i id="burger-btn" class="fas fa-bars" onclick="toggleSidebar()"></i>
+                    <img id="sv-header-img" class="avatar hidden" style="width:30px; height:30px;">
+                    <span id="sv-name">Nom Serveur</span>
+                </div>
+                <i id="admin-btn" class="fas fa-cog hidden" onclick="openModal('admin-modal')"></i>
+            </div>
+            
+            <div id="server-body">
+                <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+                <div id="channels-sidebar">
+                    <div class="channel-header">Salons</div>
+                    <div id="channels-list" class="channel-list"></div>
+                    <div style="padding:15px; border-top:1px solid var(--border); font-size:0.8rem; color:gray;">
+                        Nexus App v2.3
+                    </div>
+                </div>
+
+                <div id="chat-area">
+                    <div id="chat-feed"></div>
+                    
+                    <div id="reply-bar">
+                        <span id="reply-text">Réponse à...</span>
+                        <i class="fas fa-times" style="cursor:pointer;" onclick="cancelReply()"></i>
+                    </div>
+
+                    <div id="input-area">
+                        <input type="text" id="msg-input" placeholder="Envoyer un message..." style="margin:0; border-radius:20px;">
+                        <button class="btn btn-sm" onclick="sendMessage()" style="border-radius:50%; width:40px; height:40px; padding:0;"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-explore" class="page active-page">
+            <div class="header">Explorer</div>
+            <div style="padding-top:10px;">
+                <input type="text" id="search" placeholder="Rechercher personnes ou serveurs..." onkeyup="handleSearch()">
+                <div id="search-results"></div>
+                <h3 style="margin: 20px 0 10px 5px; color:var(--text-gray);">Découvrir</h3>
+                <div id="feed-public"></div>
+            </div>
+        </div>
+
+        <div id="page-servers" class="page">
+            <div class="header">
+                Mes Serveurs
+                <i class="fas fa-plus-circle" style="color:var(--primary);" onclick="openModal('create-modal')"></i>
+            </div>
+            <div id="list-servers" style="padding-top:10px;"></div>
+        </div>
+
+        <div id="page-dms" class="page">
+            <div class="header">Messages Privés</div>
+            <div id="list-dms" style="padding-top:10px;"></div>
+        </div>
+
+        <div id="page-profile" class="page">
+            <div class="header">Profil</div>
+            <div style="display:flex; flex-direction:column; align-items:center; padding-top:40px;">
+                <div class="theme-switch" onclick="toggleTheme()">
+                    <i class="fas fa-adjust" id="theme-icon"></i>
+                </div>
+                <img id="p-img" class="avatar" style="width:100px; height:100px; margin-bottom:15px; border: 3px solid var(--primary);">
+                <h2 id="p-name">@User</h2>
+                <p id="p-bio" style="color:var(--text-gray); margin-bottom:30px;">...</p>
+                
+                <div class="stats-row" style="width:80%;">
+                    <div class="stat-item"><span class="stat-val" id="p-stat-created">-</span><span class="stat-label">Créés</span></div>
+                    <div class="stat-item"><span class="stat-val" id="p-stat-joined">-</span><span class="stat-label">Rejoints</span></div>
+                    <div class="stat-item"><span class="stat-val" id="p-stat-following">-</span><span class="stat-label">Abonnements</span></div>
+                </div>
+
+                <button class="btn" onclick="logout()" style="background:var(--surface); color:var(--red); width:80%;">Déconnexion</button>
+            </div>
+        </div>
+
+        <nav>
+            <i class="fas fa-compass active" onclick="nav('explore', this)"></i>
+            <i class="fas fa-server" onclick="nav('servers', this)"></i>
+            <i class="fas fa-envelope" onclick="nav('dms', this)"></i>
+            <i class="fas fa-user" onclick="nav('profile', this)"></i>
+        </nav>
+    </div>
+
+    <div id="create-modal" class="modal">
+        <div class="modal-box">
+            <h3>Créer un Serveur</h3><br>
+            <input type="text" id="new-sv-name" placeholder="Nom du serveur">
+            <textarea id="new-sv-desc" placeholder="Description courte..." rows="3"></textarea>
+            <button class="btn" style="width:100%" onclick="createServer()">Créer et Rejoindre</button>
+            <button class="btn" style="width:100%; margin-top:10px; background:transparent; border:1px solid var(--border);" onclick="closeModal('create-modal')">Annuler</button>
+        </div>
+    </div>
+
+    <div id="admin-modal" class="modal">
+        <div class="modal-box">
+            <h3>Gestion Serveur</h3>
+            <p style="color:gray; font-size:0.8rem; margin-bottom:15px;">Ajouter des salons ou supprimer le serveur.</p>
+            <div style="display:flex; gap:5px;">
+                <input type="text" id="new-ch-name" placeholder="Nouveau salon" style="margin:0;">
+                <button class="btn btn-sm" onclick="addChannel()">Ajouter</button>
+            </div>
+            <div id="admin-ch-list" style="margin-top:15px; max-height:150px; overflow-y:auto; border-top:1px solid var(--border); padding-top:10px;"></div>
+            <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+            <button class="btn" onclick="deleteServer()" style="width:100%; background:var(--red);">Supprimer le Serveur</button>
+            <button class="btn" style="width:100%; margin-top:10px; background:var(--surface);" onclick="closeModal('admin-modal')">Fermer</button>
+        </div>
+    </div>
+
+    <div id="user-modal" class="modal">
+        <div class="modal-box" style="text-align:center;">
+            <i class="fas fa-times" style="position:absolute; right:15px; top:15px; cursor:pointer; color:gray;" onclick="closeModal('user-modal')"></i>
+            <img id="u-view-img" class="avatar" style="width:90px; height:90px; margin:0 auto 15px; border:2px solid var(--primary);">
+            <h3 id="u-view-name">@Pseudo</h3>
+            <p id="u-view-bio" style="color:gray; margin-bottom:15px;">...</p>
+            <div class="stats-row">
+                <div class="stat-item"><span class="stat-val" id="u-stat-created">0</span><span class="stat-label">Créés</span></div>
+                <div class="stat-item"><span class="stat-val" id="u-stat-joined">0</span><span class="stat-label">Rejoints</span></div>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:15px;">
+                <button id="btn-follow" class="btn btn-outline" style="flex:1;" onclick="toggleFollow()">Suivre</button>
+                <button class="btn" style="flex:1;" onclick="startDM()"><i class="fas fa-comment-dots"></i> Message</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, getDocs, collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, updateDoc, arrayUnion, arrayRemove, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyALHyvcJ-RsAYUEVWn2C8IR8cu2i5xmCms",
+            authDomain: "nexus-7e068.firebaseapp.com",
+            projectId: "nexus-7e068",
+            storageBucket: "nexus-7e068.firebasestorage.app",
+            messagingSenderId: "289986806480",
+            appId: "1:289986806480:web:4a2ba29d598d4c755bd4d5"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+        let activeServerId = null;
+        let activeChannelId = null;
+        let activeTargetUserId = null;
+        let unsubChat = null;
+        let currentReply = null; // Stocke la réponse en cours
+
+        // THEME LOGIC
+        window.toggleTheme = () => {
+            document.body.classList.toggle('light-mode');
+            localStorage.setItem('nexus-theme', document.body.classList.contains('light-mode') ? 'light' : 'dark');
+            updateThemeIcon();
+        };
+
+        function initTheme() {
+            if(localStorage.getItem('nexus-theme') === 'light') document.body.classList.add('light-mode');
+            updateThemeIcon();
+        }
+
+        function updateThemeIcon() {
+            document.getElementById('theme-icon').className = document.body.classList.contains('light-mode') ? "fas fa-moon" : "fas fa-sun";
+        }
+        initTheme();
+
+        // AUTH SYSTEM
+        window.toggleAuth = () => {
+            const reg = document.getElementById('register-only');
+            reg.classList.toggle('hidden');
+            document.getElementById('auth-btn').innerText = !reg.classList.contains('hidden') ? "S'inscrire" : "Connexion";
+        };
+
+        window.handleAuth = async () => {
+            const email = document.getElementById('email').value;
+            const pass = document.getElementById('password').value;
+            try {
+                if (!document.getElementById('register-only').classList.contains('hidden')) {
+                    const username = document.getElementById('username').value.trim();
+                    if(!username) throw new Error("Pseudo requis");
+                    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+                    await setDoc(doc(db, "users", cred.user.uid), { 
+                        username, photo: `https://ui-avatars.com/api/?name=${username}&background=random`, bio: "Membre Nexus", uid: cred.user.uid, following: []
+                    });
+                } else {
+                    await signInWithEmailAndPassword(auth, email, pass);
+                }
+            } catch (e) { document.getElementById('auth-error').innerText = e.message; }
+        };
+
+        onAuthStateChanged(auth, u => {
+            if (u) { currentUser = u; document.getElementById('auth-screen').classList.add('hidden'); initApp(); }
+            else { document.getElementById('auth-screen').classList.remove('hidden'); }
+        });
+
+        window.logout = () => signOut(auth);
+        
+        // NAVIGATION
+        window.nav = (id, el) => {
+            if(!el) {
+                const iconMap = { 'explore': 'compass', 'servers': 'server', 'dms': 'envelope', 'profile': 'user' };
+                el = document.querySelector(`nav i.fa-${iconMap[id]}`);
+            }
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+            document.getElementById('page-' + id).classList.add('active-page');
+            document.querySelectorAll('nav i').forEach(i => i.classList.remove('active'));
+            if(el) el.classList.add('active');
+            if(id === 'profile') refreshMyProfileStats();
+        };
+
+        window.openModal = (id) => document.getElementById(id).style.display = 'flex';
+        window.closeModal = (id) => document.getElementById(id).style.display = 'none';
+
+        function initApp() { loadUserProfile(); loadMyServers(); loadPublicFeed(); loadDMs(); }
+
+        // PROFILE & STATS
+        async function loadUserProfile() {
+            const d = (await getDoc(doc(db, "users", currentUser.uid))).data();
+            document.getElementById('p-name').innerText = "@" + d.username;
+            document.getElementById('p-bio').innerText = d.bio;
+            document.getElementById('p-img').src = d.photo;
+            refreshMyProfileStats();
+        }
+
+        async function refreshMyProfileStats() {
+            const createdSnap = await getDocs(query(collection(db, "servers"), where("creator", "==", currentUser.uid)));
+            const joinedSnap = await getDocs(query(collection(db, "servers"), where("members", "array-contains", currentUser.uid)));
+            const uData = (await getDoc(doc(db, "users", currentUser.uid))).data();
+            document.getElementById('p-stat-created').innerText = createdSnap.size;
+            document.getElementById('p-stat-joined').innerText = joinedSnap.size;
+            document.getElementById('p-stat-following').innerText = uData.following ? uData.following.length : 0;
+        }
+
+        // LOAD LISTS
+        function loadMyServers() {
+            onSnapshot(query(collection(db, "servers"), where("members", "array-contains", currentUser.uid), where("isDM", "==", false)), snap => {
+                const list = document.getElementById('list-servers');
+                list.innerHTML = "";
+                snap.forEach(d => {
+                    const s = d.data();
+                    list.innerHTML += `<div class="card" onclick="openServer('${d.id}')"><img src="https://ui-avatars.com/api/?name=${s.name}" class="avatar"><div class="card-content"><div class="card-title">${s.name}</div></div><i class="fas fa-chevron-right" style="color:#555"></i></div>`;
+                });
+            });
+        }
+
+        function loadPublicFeed() {
+            onSnapshot(query(collection(db, "servers"), where("isPrivate", "==", false), orderBy("lastActive", "desc")), snap => {
+                const feed = document.getElementById('feed-public');
+                feed.innerHTML = "";
+                snap.forEach(d => {
+                    const s = d.data();
+                    if(s.members.includes(currentUser.uid) || s.isDM) return;
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.onclick = () => joinServer(d.id);
+                    div.innerHTML = `<img src="https://ui-avatars.com/api/?name=${s.name}" class="avatar"><div class="card-content"><div class="card-title">${s.name}</div><div class="card-sub">${s.description || 'Pas de bio'}</div></div><button class="btn btn-sm">Rejoindre</button>`;
+                    feed.appendChild(div);
+                });
+            });
+        }
+
+        function loadDMs() {
+            onSnapshot(query(collection(db, "servers"), where("isDM", "==", true), where("members", "array-contains", currentUser.uid)), snap => {
+                const list = document.getElementById('list-dms');
+                list.innerHTML = "";
+                snap.forEach(async d => {
+                    const otherId = d.data().members.find(id => id !== currentUser.uid);
+                    if(!otherId) return;
+                    const u = (await getDoc(doc(db, "users", otherId))).data();
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.onclick = () => openServer(d.id, true, u.username, u.photo);
+                    div.innerHTML = `<img src="${u.photo}" class="avatar"><div class="card-content"><div class="card-title">@${u.username}</div><div class="card-sub">Message Privé</div></div>`;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        // SERVER ACTIONS
+        window.createServer = async () => {
+            const name = document.getElementById('new-sv-name').value;
+            const desc = document.getElementById('new-sv-desc').value;
+            if(!name) return;
+            const ref = await addDoc(collection(db, "servers"), {
+                name, description: desc, isPrivate: false, isDM: false, creator: currentUser.uid, members: [currentUser.uid], lastActive: serverTimestamp()
+            });
+            await addDoc(collection(db, "servers", ref.id, "channels"), { name: "général", createdAt: serverTimestamp() });
+            await addDoc(collection(db, "servers", ref.id, "channels"), { name: "hors-sujet", createdAt: serverTimestamp() });
+            closeModal('create-modal');
+            openServer(ref.id);
+        };
+
+        window.joinServer = async (id) => {
+            await updateDoc(doc(db, "servers", id), { members: arrayUnion(currentUser.uid) });
+            openServer(id);
+        };
+
+        // OPEN SERVER & AUTO-JOIN
+        window.openServer = async (id, isDM = false, dmName = null, dmPic = null) => {
+            activeServerId = id;
+            activeChannelId = null;
+            cancelReply(); // Reset reply
+
+            document.getElementById('server-view').style.display = 'flex';
+            const sidebar = document.getElementById('channels-sidebar');
+            const burger = document.getElementById('burger-btn');
+            const svHeaderImg = document.getElementById('sv-header-img');
+            
+            if(isDM) {
+                document.getElementById('sv-name').innerText = "@" + dmName;
+                burger.style.display = 'none'; 
+                sidebar.classList.remove('open');
+                svHeaderImg.src = dmPic;
+                svHeaderImg.classList.remove('hidden');
+                document.getElementById('admin-btn').classList.add('hidden');
+
+                const cSnap = await getDocs(query(collection(db, "servers", id, "channels")));
+                if(!cSnap.empty) loadChat(cSnap.docs[0].id);
+            } else {
+                const s = (await getDoc(doc(db, "servers", id))).data();
+                document.getElementById('sv-name').innerText = s.name;
+                burger.style.display = 'block';
+                svHeaderImg.classList.add('hidden'); 
+                
+                if(s.creator === currentUser.uid) {
+                    document.getElementById('admin-btn').classList.remove('hidden');
+                    loadAdminChannels(id);
+                } else {
+                    document.getElementById('admin-btn').classList.add('hidden');
+                }
+
+                // FETCH CHANNELS & AUTO JOIN 1st
+                onSnapshot(query(collection(db, "servers", id, "channels"), orderBy("createdAt")), snap => {
+                    const list = document.getElementById('channels-list');
+                    list.innerHTML = "";
+                    let firstId = null;
+
+                    snap.forEach(d => {
+                        if(!firstId) firstId = d.id;
+                        const div = document.createElement('div');
+                        div.className = 'channel-item';
+                        div.id = `ch-${d.id}`;
+                        div.innerHTML = `<i class="fas fa-hashtag"></i> ${d.data().name}`;
+                        div.onclick = () => {
+                            document.querySelectorAll('.channel-item').forEach(x => x.classList.remove('active'));
+                            div.classList.add('active');
+                            loadChat(d.id);
+                            toggleSidebar();
+                        };
+                        list.appendChild(div);
+                    });
+
+                    if(firstId && !activeChannelId) {
+                        activeChannelId = firstId;
+                        loadChat(firstId);
+                        setTimeout(() => {
+                            const el = document.getElementById(`ch-${firstId}`);
+                            if(el) el.classList.add('active');
+                        }, 50);
+                    }
+                });
+            }
+        };
+
+        window.toggleSidebar = () => {
+            document.getElementById('channels-sidebar').classList.toggle('open');
+            const overlay = document.getElementById('sidebar-overlay');
+            overlay.style.display = overlay.style.display === 'block' ? 'none' : 'block';
+        };
+
+        // CHAT ENGINE (LIKES & REPLIES)
+        function loadChat(cid) {
+            activeChannelId = cid;
+            if(unsubChat) unsubChat();
+            
+            unsubChat = onSnapshot(query(collection(db, "servers", activeServerId, "channels", cid, "messages"), orderBy("createdAt", "asc")), snap => {
+                const feed = document.getElementById('chat-feed');
+                feed.innerHTML = "";
+                
+                snap.forEach(d => {
+                    const m = d.data();
+                    const mid = d.id;
+                    const isMe = m.uid === currentUser.uid;
+                    
+                    // Likes Logic
+                    const likes = m.likes || [];
+                    const likeCount = likes.length;
+                    const isLiked = likes.includes(currentUser.uid);
+                    const heartClass = isLiked ? "fas fa-heart liked" : "far fa-heart";
+
+                    // Reply Context Logic
+                    let replyHtml = '';
+                    if(m.replyTo) {
+                        replyHtml = `
+                        <div class="reply-context">
+                            <div class="reply-line"></div>
+                            <small>Réponse à <b>${m.replyTo.user}</b>: "${m.replyTo.text}"</small>
+                        </div>`;
+                    }
+
+                    const div = document.createElement('div');
+                    div.className = `msg ${isMe ? 'me' : ''}`;
+                    const avatarUrl = m.photo || `https://ui-avatars.com/api/?name=${m.username}&background=random`;
+                    
+                    div.innerHTML = `
+                        <img src="${avatarUrl}" class="msg-avatar" onclick="viewUser('${m.uid}')">
+                        <div class="msg-content">
+                            ${!isMe ? `<small style="font-weight:bold; font-size:0.75rem; color:gray; margin-left:5px;">${m.username}</small>` : ''}
+                            ${replyHtml}
+                            <div class="msg-bubble" ondblclick="handleLike('${mid}')">${m.text}</div>
+                            <div class="msg-actions">
+                                <span class="action-btn" onclick="handleLike('${mid}')">
+                                    <i class="${heartClass}"></i> ${likeCount > 0 ? `<span class="like-count">${likeCount}</span>` : ''}
+                                </span>
+                                <span class="action-btn" onclick="handleReply('${mid}', '${m.username}', '${m.text.replace(/'/g, "\\'")}')">
+                                    <i class="fas fa-reply"></i>
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                    feed.appendChild(div);
+                });
+                feed.scrollTop = feed.scrollHeight;
+            });
+        }
+
+        window.sendMessage = async () => {
+            const input = document.getElementById('msg-input');
+            const txt = input.value.trim();
+            if(!txt) return;
+            
+            const u = (await getDoc(doc(db, "users", currentUser.uid))).data();
+            const msgData = {
+                text: txt, uid: currentUser.uid, username: u.username, photo: u.photo, createdAt: serverTimestamp(), likes: []
+            };
+
+            if(currentReply) {
+                msgData.replyTo = {
+                    id: currentReply.id,
+                    user: currentReply.user,
+                    text: currentReply.text.substring(0, 30) + (currentReply.text.length > 30 ? "..." : "")
+                };
+                cancelReply();
+            }
+
+            input.value = "";
+            await addDoc(collection(db, "servers", activeServerId, "channels", activeChannelId, "messages"), msgData);
+            updateDoc(doc(db, "servers", activeServerId), { lastActive: serverTimestamp() });
+        };
+
+        // NEW INTERACTION FUNCTIONS
+        window.handleLike = async (mid) => {
+            const msgRef = doc(db, "servers", activeServerId, "channels", activeChannelId, "messages", mid);
+            const docSnap = await getDoc(msgRef);
+            if (!docSnap.exists()) return;
+            const likes = docSnap.data().likes || [];
+            if (likes.includes(currentUser.uid)) {
+                await updateDoc(msgRef, { likes: arrayRemove(currentUser.uid) });
+            } else {
+                await updateDoc(msgRef, { likes: arrayUnion(currentUser.uid) });
+            }
+        };
+
+        window.handleReply = (mid, username, text) => {
+            currentReply = { id: mid, user: username, text: text };
+            const bar = document.getElementById('reply-bar');
+            bar.style.display = 'flex';
+            document.getElementById('reply-text').innerHTML = `Réponse à <b>${username}</b>`;
+            document.getElementById('msg-input').focus();
+        };
+
+        window.cancelReply = () => {
+            currentReply = null;
+            document.getElementById('reply-bar').style.display = 'none';
+        };
+
+        // ADMIN & OTHERS
+        function loadAdminChannels(id) {
+            onSnapshot(query(collection(db, "servers", id, "channels"), orderBy("createdAt")), snap => {
+                const list = document.getElementById('admin-ch-list');
+                list.innerHTML = "";
+                snap.forEach(d => {
+                    const div = document.createElement('div');
+                    div.style = "display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid #333;";
+                    div.innerHTML = `<span># ${d.data().name}</span><i class="fas fa-trash" style="color:var(--red);cursor:pointer;" onclick="deleteChannel('${d.id}')"></i>`;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        window.addChannel = async () => {
+            const name = document.getElementById('new-ch-name').value;
+            if(!name) return;
+            await addDoc(collection(db, "servers", activeServerId, "channels"), { name, createdAt: serverTimestamp() });
+            document.getElementById('new-ch-name').value = "";
+        };
+
+        window.deleteChannel = async (cid) => {
+            if(confirm("Supprimer salon ?")) await deleteDoc(doc(db, "servers", activeServerId, "channels", cid));
+        };
+
+        window.deleteServer = async () => {
+            if(!confirm("Supprimer ce serveur définitivement ?")) return;
+            await deleteDoc(doc(db, "servers", activeServerId));
+            closeServer();
+            closeModal('admin-modal');
+        };
+
+        window.closeServer = () => {
+            document.getElementById('server-view').style.display = 'none';
+            activeServerId = null;
+            if(unsubChat) unsubChat();
+        };
+
+        window.handleSearch = async () => {
+            const v = document.getElementById('search').value.toLowerCase();
+            const res = document.getElementById('search-results');
+            res.innerHTML = "";
+            if(v.length < 2) return;
+            const q = query(collection(db, "users"), where("username", ">=", v), where("username", "<=", v + "\uf8ff"));
+            (await getDocs(q)).forEach(d => {
+                if(d.id === currentUser.uid) return;
+                const u = d.data();
+                res.innerHTML += `<div class="card" onclick="viewUser('${d.id}')" style="background:var(--surface); border:1px solid var(--border);"><img src="${u.photo}" class="avatar"><div><b>@${u.username}</b></div></div>`;
+            });
+        };
+
+        window.viewUser = async (uid) => {
+            if(uid === currentUser.uid) { nav('profile'); return; }
+            activeTargetUserId = uid;
+            const u = (await getDoc(doc(db, "users", uid))).data();
+            document.getElementById('u-view-name').innerText = "@" + u.username;
+            document.getElementById('u-view-bio').innerText = u.bio;
+            document.getElementById('u-view-img').src = u.photo;
+            const myData = (await getDoc(doc(db, "users", currentUser.uid))).data();
+            const isFollowing = myData.following && myData.following.includes(uid);
+            updateFollowBtn(isFollowing);
+            openModal('user-modal');
+        };
+
+        function updateFollowBtn(isFollowing) {
+            const btn = document.getElementById('btn-follow');
+            if(isFollowing) { btn.innerText = "Abonné ✔"; btn.style.background = "var(--text)"; btn.style.color = "var(--bg)"; }
+            else { btn.innerText = "Suivre"; btn.style.background = "transparent"; btn.style.color = "var(--text)"; }
+        }
+
+        window.toggleFollow = async () => {
+            const myRef = doc(db, "users", currentUser.uid);
+            const myData = (await getDoc(myRef)).data();
+            const isFollowing = myData.following && myData.following.includes(activeTargetUserId);
+            if(isFollowing) { await updateDoc(myRef, { following: arrayRemove(activeTargetUserId) }); updateFollowBtn(false); }
+            else { await updateDoc(myRef, { following: arrayUnion(activeTargetUserId) }); updateFollowBtn(true); }
+        };
+
+        window.startDM = async () => {
+            closeModal('user-modal');
+            nav('dms'); 
+            const q = query(collection(db, "servers"), where("isDM", "==", true), where("members", "array-contains", currentUser.uid));
+            let dmId = null;
+            const docs = await getDocs(q);
+            docs.forEach(d => { if(d.data().members.includes(activeTargetUserId)) dmId = d.id; });
+            const u = (await getDoc(doc(db, "users", activeTargetUserId))).data();
+            if(dmId) openServer(dmId, true, u.username, u.photo);
+            else {
+                const ref = await addDoc(collection(db, "servers"), { isDM: true, members: [currentUser.uid, activeTargetUserId], lastActive: serverTimestamp() });
+                await addDoc(collection(db, "servers", ref.id, "channels"), { name: "direct", createdAt: serverTimestamp() });
+                openServer(ref.id, true, u.username, u.photo);
+            }
+        };
+    </script>
+</body>
+</html>
